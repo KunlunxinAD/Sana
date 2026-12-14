@@ -26,6 +26,7 @@ from sana_robot.policy.layout.multiview import (
     strip_to_view_tokens,
     view_to_strip_tokens,
 )
+from sana_robot.policy.embedding.rope import select_rotary_phases
 from sana_robot.policy.layout.teacher_forcing import (
     TeacherForcingWindow,
     latent_centre_offset,
@@ -272,8 +273,8 @@ class SanaRobotAR(SanaRobotBackbone):
         return dict(
             hidden=torch.cat((video, robot), dim=1).index_select(1, order),
             token_timestep=token_timestep.index_select(1, order),
-            rope_linear=rope_linear.index_select(2, order),
-            rope_softmax=rope_softmax.index_select(2, order),
+            rope_linear=select_rotary_phases(rope_linear, 2, order),
+            rope_softmax=select_rotary_phases(rope_softmax, 2, order),
             sink_phases=sink_phases,
             bounds=bounds,
             restore=restore,

@@ -78,10 +78,13 @@ def teacher_forcing_key_plan(
 
 def rotated_sink_keys(sink_keys, sink_phases, starts):
     """Return the sink keys [B, S, heads, head_dim] rotated to every window start in ``starts``, [B, len(starts) * S, heads, head_dim] in start order."""
-    keys = torch.view_as_complex(sink_keys.to(torch.float64).unflatten(-1, (-1, 2)))
-    phases = sink_phases[:, 0].index_select(1, starts)
-    rotated = keys[:, None] * phases[:, :, None, None, :]
-    return torch.view_as_real(rotated).flatten(-2).flatten(1, 2).type_as(sink_keys)
+    keys = sink_keys.to(torch.float64).unflatten(-1, (-1, 2))
+    real, imag = keys[:, None].unbind(-1)
+    phases = torch.view_as_real(sink_phases[:, 0]).index_select(1, starts)
+    cos, sin = phases[:, :, None, None].unbind(-1)
+    # Broadcasting sink copies requires a reduction in backward. Keep it in real dtype.
+    rotated = torch.stack((real * cos - imag * sin, imag * cos + real * sin), dim=-1)
+    return rotated.flatten(-2).flatten(1, 2).type_as(sink_keys)
 
 
 class CausalSoftmaxAttention(GatedSoftmaxAttention):

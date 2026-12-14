@@ -11,6 +11,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 from sana_robot.policy.backbone.norms import DepthRMSNorm
+from sana_robot.utils.kernel_config import USE_TRITON
 
 
 def _weighted_source_sum(weights: torch.Tensor, *sources: torch.Tensor) -> torch.Tensor:
@@ -81,7 +82,8 @@ class BlockAttnRes(nn.Module):
         if partial_block is not None:
             logits.append(self.source_logit(projection, partial_block))
         weights = F.softmax(torch.stack(logits, dim=0), dim=0)
-        return _fused_weighted_source_sum(weights, *sources)
+        mix = _fused_weighted_source_sum if USE_TRITON else _weighted_source_sum
+        return mix(weights, *sources)
 
     def attend_buffer(
         self,

@@ -11,6 +11,8 @@ import triton
 import triton.language as tl
 from triton.language.extra.cuda import libdevice
 
+from sana_robot.utils.kernel_config import USE_TRITON
+
 TILE = 64
 SUB = 2
 
@@ -503,7 +505,8 @@ def gate(a: torch.Tensor, gate_rows: torch.Tensor, mod: RowModulation) -> torch.
 def kernels_apply(h: torch.Tensor, mod: RowModulation) -> bool:
     """Whether the fused path reproduces the reference arithmetic for this call: CUDA bf16 or float32 tokens (the AttnRes of SANA-Robot-AR sums its sources in float32) under bf16 autocast (LayerNorm in float32, products in bf16)."""
     return (
-        h.is_cuda
+        USE_TRITON
+        and h.is_cuda
         and h.dtype in (torch.bfloat16, torch.float32)
         and (mod.rows.dtype == torch.bfloat16)
         and torch.is_autocast_enabled("cuda")

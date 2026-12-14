@@ -13,6 +13,7 @@ import triton.language as tl
 
 from sana_robot.policy.attention.causal_softmax import teacher_forcing_reads
 from sana_robot.policy.layout.teacher_forcing import teacher_forcing_observation_index
+from sana_robot.utils.kernel_config import USE_TRITON
 
 _CSR_BLOCK = 512
 
@@ -60,7 +61,7 @@ class GatherRows(torch.autograd.Function):
         (index, ptr, pos) = ctx.saved_tensors
         grad = grad.contiguous()
         shape = (ctx.rows, *grad.shape[1:])
-        if grad.is_cuda and grad.dtype in (torch.float16, torch.bfloat16):
+        if USE_TRITON and grad.is_cuda and grad.dtype in (torch.float16, torch.bfloat16):
             out = torch.empty(shape, dtype=grad.dtype, device=grad.device)
             width = grad[0].numel()
             _csr_sum_kernel[ctx.rows, triton.cdiv(width, _CSR_BLOCK)](grad, ptr, pos, out, width, BLOCK_W=_CSR_BLOCK)

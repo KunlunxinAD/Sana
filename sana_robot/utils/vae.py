@@ -8,6 +8,8 @@ import json
 from pathlib import Path
 
 import torch
+
+from sana_robot.utils.kernel_config import USE_TRITON
 import torch._dynamo
 from safetensors.torch import load_file
 
@@ -89,7 +91,7 @@ def load_video_encoder(model_path, device, dtype=torch.bfloat16, compiled: bool 
         strict=True,
     )
     encoder = encoder.to(device=device, dtype=dtype).eval().requires_grad_(False)
-    if compiled:
+    if USE_TRITON and compiled:
         encoder.to(memory_format=torch.channels_last_3d)
         encoder.compile(mode="default")
     mean = weights["latents_mean"].view(1, -1, 1, 1, 1).to(device=device, dtype=dtype)
@@ -114,7 +116,7 @@ def load_video_encoder(model_path, device, dtype=torch.bfloat16, compiled: bool 
     @torch.no_grad()
     def encode(frames: torch.Tensor, stream: list | None = None) -> torch.Tensor:
         frames = frames.to(device=device, dtype=dtype)
-        if stream is None and frames.is_cuda and frames.shape[2] % block == 1:
+        if USE_TRITON and stream is None and frames.is_cuda and frames.shape[2] % block == 1:
             hidden = encode_single_pass(frames)
         else:
             cache = list(stream or ())

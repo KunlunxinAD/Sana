@@ -12,6 +12,7 @@ import torch.nn as nn
 
 from sana_robot.policy.attention.gdn import GatedDeltaNet
 from sana_robot.policy.layout.teacher_forcing import teacher_forcing_observation_index, teacher_forcing_prediction_index
+from sana_robot.utils.kernel_config import USE_TRITON
 
 
 def _compute_dtype(reference: torch.Tensor) -> torch.dtype:
@@ -260,7 +261,7 @@ class CausalGatedDeltaNet(GatedDeltaNet):
         """Run every chunk of the teacher-forcing sequence; on CUDA through the fused kernels."""
         bounds = tuple((int(bound) for bound in chunk_bounds))
         clean_segments = int(clean_segments)
-        if not x.is_cuda:
+        if not USE_TRITON or not x.is_cuda:
             (q, k, v, beta) = self._features(x, rotary_emb)
             (segment_decay, observation) = self._teacher_forcing_decay(x, bounds, clean_segments, observation_spans)
             out = gdn_teacher_forcing(q, k, v, beta, segment_decay, bounds, clean_segments, observation)
@@ -300,7 +301,7 @@ class CausalGatedDeltaNet(GatedDeltaNet):
 
     def _forward_packed_row(self, x, rotary_emb, windows, observation_spans):
         """Run a packed row of teacher-forcing windows, the recurrent state restarting at every window; on CUDA one fused pass walks all windows."""
-        if not x.is_cuda:
+        if not USE_TRITON or not x.is_cuda:
             outputs = [
                 self._forward_teacher_forcing(
                     x[:, window.start : window.end],

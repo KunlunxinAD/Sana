@@ -7,6 +7,11 @@ from __future__ import annotations
 import torch
 
 
+def select_rotary_phases(phases: torch.Tensor, dim: int, index: torch.Tensor) -> torch.Tensor:
+    """Gather phases through a real view for backends without complex index_select."""
+    return torch.view_as_complex(torch.view_as_real(phases).index_select(dim, index))
+
+
 class PhysicalTimeRotary:
     """Rotary positions over (time, height, width) on a physical clock: latent frame ``j`` of a video at ``fps`` sits at time ``base_fps * j / fps``, so videos of every frame rate share one time axis."""
 
